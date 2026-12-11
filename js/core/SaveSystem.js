@@ -32,7 +32,7 @@ export const BOOST_CONFIG = {
     id: 'board',
     name: 'Броне-Борд «Астана»',
     emoji: '🛹',
-    shortDesc: 'Щит от Альфардов + супер-прыжок! Двойной тап в забеге.',
+    shortDesc: 'Щит от Альфардов + супер-прыжок и 360° флип! 2× тап в забеге.',
     baseDuration: 11.0,
     durationPerLevel: 2.5,
     maxLevel: 5,
@@ -44,29 +44,21 @@ export const BOOST_CONFIG = {
 };
 
 const DEFAULT_SAVE = {
-  coins: 120, // Welcome bonus so player can immediately test the shop!
+  coins: 120,
   highScore: 0,
   bestDistance: 0,
   mamyrVisits: 0,
   totalRuns: 0,
   muted: false,
-  levels: {
-    kumys: 1,
-    magnet: 1,
-    board: 1
-  },
-  inventory: {
-    kumys: 1,
-    magnet: 1,
-    board: 2
-  }
+  levels: { kumys: 1, magnet: 1, board: 1 },
+  inventory: { kumys: 1, magnet: 1, board: 2 }
 };
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export class GameStorage {
+export class SaveSystem {
   constructor() {
     this.data = this.load();
   }
@@ -91,7 +83,7 @@ export class GameStorage {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     } catch {
-      // Ignore storage quota / private mode issues
+      // Ignore storage quota / private mode
     }
   }
 
@@ -103,11 +95,6 @@ export class GameStorage {
 
   setMuted(val) {
     this.data.muted = !!val;
-    this.save();
-  }
-
-  addCoins(amount) {
-    this.data.coins = Math.max(0, Math.floor(this.data.coins + amount));
     this.save();
   }
 
@@ -124,21 +111,18 @@ export class GameStorage {
 
   getBoostDuration(id) {
     const cfg = BOOST_CONFIG[id];
-    const lv = this.getBoostLevel(id);
-    return cfg.baseDuration + (lv - 1) * cfg.durationPerLevel;
+    return cfg.baseDuration + (this.getBoostLevel(id) - 1) * cfg.durationPerLevel;
   }
 
   getUpgradeCost(id) {
     const cfg = BOOST_CONFIG[id];
     const lv = this.getBoostLevel(id);
-    if (lv >= cfg.maxLevel) return null;
-    return cfg.upgradeCosts[lv - 1];
+    return lv >= cfg.maxLevel ? null : cfg.upgradeCosts[lv - 1];
   }
 
   upgradeBoost(id) {
     const cost = this.getUpgradeCost(id);
-    if (cost === null) return false;
-    if (!this.spendCoins(cost)) return false;
+    if (cost === null || !this.spendCoins(cost)) return false;
     this.data.levels[id] = this.getBoostLevel(id) + 1;
     this.save();
     return true;

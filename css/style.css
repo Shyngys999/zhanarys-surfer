@@ -40,6 +40,20 @@ body {
   display: block;
 }
 
+.speed-lines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(circle at center, transparent 54%, rgba(0, 229, 255, 0.22) 88%, rgba(255, 255, 255, 0.34) 100%);
+  animation: speedPulse 0.28s infinite alternate;
+}
+
+@keyframes speedPulse {
+  from { opacity: 0.45; }
+  to { opacity: 0.9; }
+}
+
 .hidden {
   display: none !important;
 }
