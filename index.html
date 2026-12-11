@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Жанарыс Серфер" />
+  <meta name="theme-color" content="#0b162c" />
+  <title>Жанарыс Серфер — Бег до Кафе Мамыр</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/images/hero_face.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="hud-left-controls">
+        <button id="btn-pause" class="icon-btn" aria-label="Пауза">⏸</button>
+        <button id="btn-mute-hud" class="icon-btn" aria-label="Звук">🔊</button>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill score-pill">
+          <span class="stat-label">ОЧКИ</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill coin-pill">
+          <span class="coin-icon">П</span>
+          <span id="hud-coins" class="stat-value">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Astana -> Cafe Mamyr Distance Progress -->
+    <div id="progress-wrap" class="progress-wrap">
+      <div class="progress-labels">
+        <span>🏙 Астана</span>
+        <span id="progress-dist-text">🍜 Кафе Мамыр: 1500 м</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+        <img id="progress-hero-pin" src="./assets/images/hero_face.jpg" alt="Жанарыс" class="progress-pin" />
+      </div>
+    </div>
+
+    <!-- Active Boost Bars -->
+    <div id="active-boosts" class="active-boosts"></div>
+
+    <!-- Chaser Danger Alert (Photo 2) -->
+    <div id="chaser-alert" class="chaser-alert hidden">
+      <img src="./assets/images/chaser_face.jpg" alt="Преследователь" class="alert-avatar" />
+      <span>ОПАСНО! ОН ПРЯМО ЗА СПИНОЙ!</span>
+    </div>
+
+    <!-- Toast Announcements -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Quick Boost Thumb Buttons for iPhone -->
+    <div class="quick-boosts">
+      <button class="quick-boost-btn" data-boost="kumys">
+        <span class="qb-emoji">🥛</span>
+        <span class="qb-name">Кумыс</span>
+        <span id="qb-count-kumys" class="qb-count">0</span>
+      </button>
+      <button class="quick-boost-btn" data-boost="magnet">
+        <span class="qb-emoji">🌐</span>
+        <span class="qb-name">Магнит</span>
+        <span id="qb-count-magnet" class="qb-count">0</span>
+      </button>
+      <button class="quick-boost-btn" data-boost="board">
+        <span class="qb-emoji">🛹</span>
+        <span class="qb-name">Борд</span>
+        <span id="qb-count-board" class="qb-count">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Menu Screen -->
+  <div id="menu-screen" class="overlay menu-overlay">
+    <div class="menu-top-bar">
+      <div class="wallet-pill">
+        <span class="coin-icon">П</span>
+        <span id="menu-coins">0</span>
+        <span class="wallet-sub">Пиндош Коинов</span>
+      </div>
+      <button id="btn-mute-menu" class="icon-btn" aria-label="Звук">🔊</button>
+    </div>
+
+    <div class="title-block">
+      <div class="city-badge">🇰🇿 АСТАНА • ЦЕЛЬ: КАФЕ «МАМЫР»</div>
+      <h1 class="game-title">
+        <span class="title-top">ЖАНАРЫС</span>
+        <span class="title-bottom">СЕРФЕР</span>
+      </h1>
+      <div class="menu-records">
+        <span>🏆 Рекорд: <b id="menu-highscore">0</b></span>
+        <span>🍜 В Мамыре: <b id="menu-mamyr">0</b></span>
+      </div>
+    </div>
+
+    <div class="menu-bottom">
+      <div class="controls-hint">
+        Свайпы: ⬅️ ➡️ полосы • ⬆️ прыжок • ⬇️ подкат • 2× тап: 🛹 Броне-Борд
+      </div>
+      <div class="menu-buttons">
+        <button id="btn-play" class="btn-primary pulse">▶ ИГРАТЬ</button>
+        <button id="btn-shop" class="btn-secondary">🛒 МАГАЗИН БУСТОВ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pause-screen" class="overlay modal-overlay hidden">
+    <div class="modal-card">
+      <h2>ПАУЗА</h2>
+      <p class="modal-subtitle">Передохни перед рывком к Кафе «Мамыр»</p>
+      <div class="modal-actions">
+        <button id="btn-resume" class="btn-primary">▶ ПРОДОЛЖИТЬ</button>
+        <button id="btn-pause-restart" class="btn-secondary">🔄 ЗАНОВО</button>
+        <button id="btn-pause-menu" class="btn-ghost">🏠 В МЕНЮ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boost Shop Modal -->
+  <div id="shop-screen" class="overlay modal-overlay hidden">
+    <div class="modal-card shop-card">
+      <div class="shop-header">
+        <div>
+          <h2>🛒 МАГАЗИН БУСТОВ</h2>
+          <p class="modal-subtitle">Трать Пиндош Коины на заряды и прокачку!</p>
+        </div>
+        <div class="wallet-pill compact">
+          <span class="coin-icon">П</span>
+          <span id="shop-coins">0</span>
+        </div>
+      </div>
+
+      <div id="shop-list" class="shop-list"></div>
+
+      <button id="btn-close-shop" class="btn-primary full-width">ГОТОВО</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-screen" class="overlay modal-overlay hidden">
+    <div class="modal-card result-card">
+      <div class="caught-header">
+        <img src="./assets/images/chaser_face.jpg" alt="Преследователь" class="result-avatar danger" />
+        <div class="vs-badge">ПОЙМАЛ!</div>
+        <img src="./assets/images/hero_face.jpg" alt="Жанарыс" class="result-avatar" />
+      </div>
+      <h2 class="danger-title">ПОГОНЯ ОКОНЧЕНА!</h2>
+      <p id="gameover-reason" class="modal-subtitle">Влетел в Тойота Альфард!</p>
+
+      <div class="result-grid">
+        <div class="result-box">
+          <span class="rb-label">ОЧКИ</span>
+          <span id="go-score" class="rb-val">0</span>
+        </div>
+        <div class="result-box">
+          <span class="rb-label">ДИСТАНЦИЯ</span>
+          <span id="go-dist" class="rb-val">0 м</span>
+        </div>
+        <div class="result-box gold">
+          <span class="rb-label">ПИНДОШ КОИНЫ</span>
+          <span id="go-coins" class="rb-val">+0</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-retry" class="btn-primary">🔄 ЕЩЁ РАЗ</button>
+        <button id="btn-go-shop" class="btn-secondary">🛒 МАГАЗИН</button>
+        <button id="btn-go-menu" class="btn-ghost">🏠 МЕНЮ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal (Reached Cafe Mamyr!) -->
+  <div id="victory-screen" class="overlay modal-overlay hidden">
+    <div class="modal-card result-card victory-card">
+      <div class="victory-badge">🍜 ДОБЕЖАЛ ДО ЦЕЛИ!</div>
+      <img src="./assets/images/hero_face.jpg" alt="Жанарыс" class="result-avatar winner" />
+      <h2 class="victory-title">КАФЕ «МАМЫР»!</h2>
+      <p class="modal-subtitle">
+        ул. Карасакал Еримбет, 37 • Плов и манты заслужены! Преследователь остался позади!
+      </p>
+
+      <div class="result-grid">
+        <div class="result-box">
+          <span class="rb-label">ОЧКИ</span>
+          <span id="vic-score" class="rb-val">0</span>
+        </div>
+        <div class="result-box gold">
+          <span class="rb-label">БОНУС МАМЫРА</span>
+          <span class="rb-val">+500 П</span>
+        </div>
+        <div class="result-box gold">
+          <span class="rb-label">ВСЕГО КОИНОВ</span>
+          <span id="vic-coins" class="rb-val">+0</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-endless" class="btn-primary">🔥 БЕСКОНЕЧНЫЙ РЕЖИМ</button>
+        <button id="btn-vic-shop" class="btn-secondary">🛒 МАГАЗИН БУСТОВ</button>
+        <button id="btn-vic-restart" class="btn-ghost">🔄 НОВЫЙ ЗАБЕГ</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

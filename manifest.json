@@ -1,0 +1,18 @@
+{
+  "name": "Жанарыс Серфер — Бег до Кафе Мамыр",
+  "short_name": "Жанарыс Серфер",
+  "description": "Subway Surfers в Астане! Убегай от преследователя среди Тойота Альфардов, собирай Пиндош Коины и добеги до Кафе Мамыр!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b162c",
+  "theme_color": "#0b162c",
+  "icons": [
+    {
+      "src": "./assets/images/hero_face.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
