@@ -21,19 +21,19 @@ export class ChaserController {
 
   setupMenuPose() {
     this.closeTimer = 0;
-    this.z = -4.6;
+    this.z = -2.8;
     this.char.root.visible = true;
-    this.char.root.position.set(-2.2, 0, -4.6);
-    this.char.root.rotation.set(0, 0.35, 0);
+    this.char.root.position.set(-1.75, 0, -2.8);
+    this.char.root.rotation.set(0, 0.25, 0);
     this.char.blobShadow.visible = true;
-    this.char.blobShadow.position.set(-2.2, 0.05, -4.6);
+    this.char.blobShadow.position.set(-1.75, 0.06, -2.8);
   }
 
   startRun() {
-    this.closeTimer = 4.2;
-    this.z = 4.0;
+    this.closeTimer = 3.8;
+    this.z = 4.2;
     this.char.root.visible = true;
-    this.char.root.position.set(0, 0, this.z);
+    this.char.root.position.set(-0.5, 0, this.z);
     this.char.root.rotation.set(0, Math.PI, 0);
   }
 
@@ -64,18 +64,19 @@ export class ChaserController {
   updatePlaying(dt, player) {
     if (this.closeTimer > 0) this.closeTimer = Math.max(0, this.closeTimer - dt);
 
-    const targetZ = this.closeTimer > 0 ? 2.65 : 11.5;
+    const targetZ = this.closeTimer > 0 ? 3.8 : 11.5;
     this.z += (targetZ - this.z) * Math.min(1, dt * 3.8);
 
     const pos = this.char.root.position;
-    pos.x += (player.x - pos.x) * Math.min(1, dt * 7.5);
+    const chaseOffsetX = player.lane === 0 ? 0.55 : -0.55;
+    pos.x += (player.x + chaseOffsetX - pos.x) * Math.min(1, dt * 7.5);
     pos.y += (Math.min(player.y, 2.38) - pos.y) * Math.min(1, dt * 6.5);
     pos.z = this.z;
 
     const visible = this.z < 10.6 && player.boosts.kumys <= 0;
     this.char.root.visible = visible;
     this.char.blobShadow.visible = visible;
-    this.char.blobShadow.position.set(pos.x, 0.05, pos.z);
+    this.char.blobShadow.position.set(pos.x, 0.06, pos.z);
 
     this.updateAnimation(dt, 'run');
   }

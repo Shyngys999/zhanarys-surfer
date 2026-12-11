@@ -36,11 +36,11 @@ export class ZhanarysEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.22;
 
-    // Scene & sunlit Astana horizon haze
+    // Scene & bright sunny Subway Surfers Astana sky haze
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0x9be5ff, 58, 168);
+    this.scene.fog = new THREE.Fog(0xc0edff, 68, 175);
 
     this.camera = new THREE.PerspectiveCamera(
       61,
@@ -87,16 +87,16 @@ export class ZhanarysEngine {
   }
 
   _setupStylizedLighting() {
-    // Crisp vibrant 3-point Subway Surfers mobile lighting (warm sun + cyan sky bounce + bright rim!)
-    const hemi = new THREE.HemisphereLight(0xe6f9ff, 0x455a75, 1.05);
+    // Bright, joyful, sunlit Subway Surfers daytime 3-point mobile lighting!
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xffdfaa, 1.45);
     this.scene.add(hemi);
 
-    const sunKey = new THREE.DirectionalLight(0xfff5d6, 1.35);
-    sunKey.position.set(16, 30, 22);
+    const sunKey = new THREE.DirectionalLight(0xfff9e6, 1.55);
+    sunKey.position.set(14, 28, 24);
     this.scene.add(sunKey);
 
-    const rimLight = new THREE.DirectionalLight(0x64e6ff, 0.55);
-    rimLight.position.set(-18, 14, -18);
+    const rimLight = new THREE.DirectionalLight(0x80e8ff, 0.58);
+    rimLight.position.set(-18, 15, -16);
     this.scene.add(rimLight);
   }
 

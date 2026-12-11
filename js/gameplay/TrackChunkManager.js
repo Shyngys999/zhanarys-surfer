@@ -46,15 +46,16 @@ export class TrackChunkManager {
   }
 
   spawnShowcaseAlphards() {
-    const white = this.alphardBuilder.createAlphard({ colorIndex: 0, withRamp: true });
-    white.mesh.position.set(LANE_X[2], 0, -10.5);
+    // Prominent Pearl-White Toyota Alphard right behind Zhanarys on the sunny Astana avenue!
+    const white = this.alphardBuilder.createAlphard({ colorIndex: 0, withRamp: false, moving: true });
+    white.mesh.position.set(LANE_X[2], 0, -8.2);
     this.scene.add(white.mesh);
-    this.obstacles.push({ type: 'showcase', mesh: white.mesh, z: -10.5 });
+    this.obstacles.push({ type: 'showcase', mesh: white.mesh, z: -8.2 });
 
-    const black = this.alphardBuilder.createAlphard({ colorIndex: 1, moving: true });
-    black.mesh.position.set(LANE_X[0], 0, -14.5);
-    this.scene.add(black.mesh);
-    this.obstacles.push({ type: 'showcase', mesh: black.mesh, z: -14.5 });
+    const silver = this.alphardBuilder.createAlphard({ colorIndex: 2, withRamp: true });
+    silver.mesh.position.set(LANE_X[0], 0, -16.5);
+    this.scene.add(silver.mesh);
+    this.obstacles.push({ type: 'showcase', mesh: silver.mesh, z: -16.5 });
   }
 
   spawnCoin(x, y, z) {

@@ -303,3 +303,11 @@ window.addEventListener('keydown', (e) => {
 
 updateMuteButtons();
 refreshMenuStats();
+
+// Optional QA screenshot preview helper (?preview=play or ?preview=shop)
+const previewMode = new URLSearchParams(window.location.search).get('preview');
+if (previewMode === 'play') {
+  startRun();
+} else if (previewMode === 'shop') {
+  openShop('menu');
+}

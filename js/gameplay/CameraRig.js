@@ -27,10 +27,11 @@ export class CameraRig {
 
   updateMenu(dt, now) {
     const t = now * 0.00075;
-    this.camera.position.set(1.55 + Math.sin(t) * 0.45, 2.28 + Math.cos(t * 1.2) * 0.08, 5.15);
-    this.camera.fov += (56 - this.camera.fov) * Math.min(1, dt * 6);
+    // Frame Zhanarys & Chaser cleanly in lower-center while showcasing Pearl White Alphard + Baiterek + open sky for title!
+    this.camera.position.set(0.55 + Math.sin(t) * 0.35, 2.05 + Math.cos(t * 1.1) * 0.06, 5.75);
+    this.camera.fov += (55 - this.camera.fov) * Math.min(1, dt * 6);
     this.camera.updateProjectionMatrix();
-    this.camera.lookAt(0, 1.48, -0.4);
+    this.camera.lookAt(0.15, 1.72, -2.8);
   }
 
   updatePlaying(dt, player, speed, curveX) {
@@ -41,10 +42,10 @@ export class CameraRig {
     const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
 
-    // Classic Subway Surfers slightly elevated chase framing
-    const targetX = player.x * 0.64 + sx;
-    const targetY = 4.65 + player.y * 0.74 + (isFlying ? 1.55 : 0) + sy;
-    const targetZ = 7.75 + (isFlying ? 1.2 : 0);
+    // Classic Subway Surfers high-visibility chase framing (full hero body + sneakers + Alphards ahead!)
+    const targetX = player.x * 0.62 + sx;
+    const targetY = 5.35 + player.y * 0.74 + (isFlying ? 1.55 : 0) + sy;
+    const targetZ = 8.95 + (isFlying ? 1.2 : 0);
 
     const followLerp = Math.min(1, dt * (this.launchBlend < 1 ? 6.5 : 9.5));
     this.camera.position.x += (targetX - this.camera.position.x) * followLerp;
