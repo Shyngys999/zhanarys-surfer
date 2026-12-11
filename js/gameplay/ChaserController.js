@@ -1,40 +1,42 @@
-import { buildArticulatedCharacter } from '../world/CharacterBuilder.js';
+import { buildRiggedCharacter } from '../world/CharacterBuilder.js';
 
 /**
- * Photo 2 Chaser (Subway Surfers Inspector AI):
- * - Lurks behind Zhanarys on Menu
- * - Lunges right behind heels at launch & on side-stumble
- * - Drops back when Zhanarys runs clean
- * - Rushes beside Zhanarys on Game Over or stops exhausted outside Cafe Mamyr
+ * Photo 2 Chaser powered by real Mixamo skeletal AnimationMixer (`idle` & `run`).
  */
 export class ChaserController {
-  constructor(scene) {
+  constructor(scene, runnerGltf) {
     this.scene = scene;
-    this.char = buildArticulatedCharacter({ isHero: false });
+    this.char = buildRiggedCharacter(runnerGltf, { isHero: false });
     this.scene.add(this.char.root);
     this.scene.add(this.char.blobShadow);
-    this.animTime = 0;
+
     this.closeTimer = 0;
-    this.z = 4.5;
+    this.z = 4.2;
+    this.animT = 0;
     this.setupMenuPose();
   }
 
   setupMenuPose() {
     this.closeTimer = 0;
-    this.z = -2.8;
+    this.z = -2.6;
     this.char.root.visible = true;
-    this.char.root.position.set(-1.75, 0, -2.8);
-    this.char.root.rotation.set(0, 0.25, 0);
+    this.char.root.position.set(-1.7, 0, -2.6);
+    this.char.root.rotation.set(0, 0.22, 0);
+    this.char.rig.position.set(0, 0, 0);
+    this.char.rig.rotation.set(0, 0, 0);
     this.char.blobShadow.visible = true;
-    this.char.blobShadow.position.set(-1.75, 0.06, -2.8);
+    this.char.blobShadow.position.set(-1.7, 0.04, -2.6);
+    this.char.playClip('idle', 0, 0.9);
+    this.char.mixer.update(0.05);
   }
 
   startRun() {
     this.closeTimer = 3.8;
     this.z = 4.2;
     this.char.root.visible = true;
-    this.char.root.position.set(-0.5, 0, this.z);
+    this.char.root.position.set(-0.55, 0, this.z);
     this.char.root.rotation.set(0, Math.PI, 0);
+    this.char.playClip('run', 0.1, 1.3);
   }
 
   alertStumble() {
@@ -47,10 +49,11 @@ export class ChaserController {
 
   positionCaught(heroX, heroGroundY) {
     this.char.root.visible = true;
-    this.char.root.position.set(heroX + 1.02, Math.max(0, heroGroundY), 0.3);
+    this.char.root.position.set(heroX + 1.05, Math.max(0, heroGroundY), 0.3);
     this.char.root.rotation.set(0, -0.35, 0);
     this.char.blobShadow.visible = true;
-    this.char.blobShadow.position.set(heroX + 1.02, Math.max(0, heroGroundY) + 0.05, 0.3);
+    this.char.blobShadow.position.set(heroX + 1.05, Math.max(0, heroGroundY) + 0.04, 0.3);
+    this.char.playClip('idle', 0.15, 1.1);
   }
 
   positionDefeatedAtMamyr() {
@@ -58,97 +61,50 @@ export class ChaserController {
     this.char.root.position.set(-1.95, 0, 4.1);
     this.char.root.rotation.set(0, 0.28, 0);
     this.char.blobShadow.visible = true;
-    this.char.blobShadow.position.set(-1.95, 0.05, 4.1);
+    this.char.blobShadow.position.set(-1.95, 0.04, 4.1);
+    this.char.playClip('idle', 0.2, 0.6);
   }
 
-  updatePlaying(dt, player) {
+  updateMenu(dt) {
+    this.char.playClip('idle', 0.25, 0.9);
+    this.char.mixer.update(dt);
+  }
+
+  updateStaticPose(dt, mode) {
+    this.animT += dt;
+    if (mode === 'celebrate') {
+      this.char.playClip('idle', 0.15, 1.3);
+      this.char.rig.position.y = Math.abs(Math.sin(this.animT * 6)) * 0.25;
+      this.char.rig.rotation.x = 0;
+    } else {
+      // Exhausted panting at Cafe Mamyr finish line!
+      this.char.playClip('idle', 0.2, 0.5);
+      this.char.rig.position.y = 0;
+      this.char.rig.rotation.x = 0.35 + Math.sin(this.animT * 5) * 0.05;
+    }
+    this.char.mixer.update(dt);
+  }
+
+  updatePlaying(dt, player, speed) {
     if (this.closeTimer > 0) this.closeTimer = Math.max(0, this.closeTimer - dt);
 
-    const targetZ = this.closeTimer > 0 ? 3.8 : 11.5;
+    const targetZ = this.closeTimer > 0 ? 3.85 : 11.5;
     this.z += (targetZ - this.z) * Math.min(1, dt * 3.8);
 
     const pos = this.char.root.position;
     const chaseOffsetX = player.lane === 0 ? 0.55 : -0.55;
     pos.x += (player.x + chaseOffsetX - pos.x) * Math.min(1, dt * 7.5);
-    pos.y += (Math.min(player.y, 2.38) - pos.y) * Math.min(1, dt * 6.5);
+    pos.y += (Math.min(player.y, 2.34) - pos.y) * Math.min(1, dt * 6.5);
     pos.z = this.z;
 
     const visible = this.z < 10.6 && player.boosts.kumys <= 0;
     this.char.root.visible = visible;
     this.char.blobShadow.visible = visible;
-    this.char.blobShadow.position.set(pos.x, 0.06, pos.z);
+    this.char.blobShadow.position.set(pos.x, 0.04, pos.z);
 
-    this.updateAnimation(dt, 'run');
-  }
-
-  updateAnimation(dt, state) {
-    this.animTime += dt;
-    const t = this.animTime;
-    const { pelvis, torsoPivot, head, leftArm, rightArm, leftLeg, rightLeg } = this.char;
-
-    pelvis.position.set(0, 0.9, 0);
-    pelvis.rotation.set(0, 0, 0);
-    torsoPivot.rotation.set(0, 0, 0);
-    head.rotation.set(0, 0, 0);
-
-    if (state === 'idle') {
-      pelvis.position.y = 0.9 + Math.sin(t * 2.6) * 0.03;
-      leftArm.shoulder.rotation.x = -0.35;
-      leftArm.elbow.rotation.x = 0.9;
-      rightArm.shoulder.rotation.x = -0.35 + Math.sin(t * 4) * 0.18;
-      rightArm.elbow.rotation.x = 1.1;
-      leftLeg.hip.rotation.x = 0.06;
-      leftLeg.knee.rotation.x = -0.12;
-      rightLeg.hip.rotation.x = -0.06;
-      rightLeg.knee.rotation.x = -0.12;
-      return;
+    if (visible) {
+      this.char.playClip('run', 0.12, 0.9 + speed / 22);
+      this.char.mixer.update(dt);
     }
-
-    if (state === 'celebrate') {
-      pelvis.position.y = 0.9 + Math.abs(Math.sin(t * 6)) * 0.28;
-      leftArm.shoulder.rotation.x = -2.4;
-      leftArm.elbow.rotation.x = 0.5;
-      rightArm.shoulder.rotation.x = -2.4;
-      rightArm.elbow.rotation.x = 0.5;
-      leftLeg.hip.rotation.x = 0;
-      leftLeg.knee.rotation.x = -0.15;
-      rightLeg.hip.rotation.x = 0;
-      rightLeg.knee.rotation.x = -0.15;
-      return;
-    }
-
-    if (state === 'exhausted') {
-      // Panting hands-on-knees pose after Zhanarys reaches Cafe Mamyr!
-      torsoPivot.rotation.x = 0.55 + Math.sin(t * 6) * 0.06;
-      leftArm.shoulder.rotation.x = 0.45;
-      leftArm.elbow.rotation.x = 0.4;
-      rightArm.shoulder.rotation.x = 0.45;
-      rightArm.elbow.rotation.x = 0.4;
-      leftLeg.hip.rotation.x = 0.25;
-      leftLeg.knee.rotation.x = -0.45;
-      rightLeg.hip.rotation.x = 0.25;
-      rightLeg.knee.rotation.x = -0.45;
-      return;
-    }
-
-    // Intense 2-bone sprinting chase!
-    const phase = t * 16.5;
-    const s = Math.sin(phase);
-    pelvis.position.y = 0.9 + Math.abs(Math.cos(phase)) * 0.13;
-    pelvis.rotation.y = s * 0.16;
-    torsoPivot.rotation.x = 0.24;
-    torsoPivot.rotation.y = -s * 0.2;
-
-    leftLeg.hip.rotation.x = s * 0.95;
-    leftLeg.knee.rotation.x = -Math.max(0.15, Math.sin(phase - 0.9) * 1.1 + 0.52);
-    rightLeg.hip.rotation.x = -s * 0.95;
-    rightLeg.knee.rotation.x = -Math.max(0.15, Math.sin(phase + Math.PI - 0.9) * 1.1 + 0.52);
-
-    leftArm.shoulder.rotation.x = -s * 0.95;
-    leftArm.shoulder.rotation.z = 0.14;
-    leftArm.elbow.rotation.x = 1.05;
-    rightArm.shoulder.rotation.x = s * 0.95;
-    rightArm.shoulder.rotation.z = -0.14;
-    rightArm.elbow.rotation.x = 1.05;
   }
 }

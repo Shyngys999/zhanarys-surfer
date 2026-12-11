@@ -217,29 +217,60 @@ export function getPindoshCoinTexture() {
 
 let sharedCoinGeo = null;
 let sharedCoinMats = null;
+let sharedCoinHaloMat = null;
+
+function getCoinGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255, 238, 120, 0.85)');
+  g.addColorStop(0.45, 'rgba(255, 193, 7, 0.35)');
+  g.addColorStop(1, 'rgba(255, 193, 7, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 export function createPindoshCoinMesh() {
   if (!sharedCoinGeo) {
-    sharedCoinGeo = new THREE.CylinderGeometry(0.49, 0.49, 0.14, 18);
+    sharedCoinGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.14, 20);
     sharedCoinGeo.rotateX(Math.PI / 2);
     const faceMat = applyCurvedWorld(
       new THREE.MeshStandardMaterial({
         map: getPindoshCoinTexture(),
-        metalness: 0.65,
-        roughness: 0.18,
-        emissive: 0xffb300,
-        emissiveIntensity: 0.35
+        metalness: 0.78,
+        roughness: 0.16,
+        emissive: 0xffa000,
+        emissiveIntensity: 0.32
       })
     );
     const rimMat = applyCurvedWorld(
       new THREE.MeshStandardMaterial({
         color: 0xffe082,
-        metalness: 0.8,
-        roughness: 0.2
+        metalness: 0.88,
+        roughness: 0.16
       })
     );
     sharedCoinMats = [rimMat, faceMat, faceMat];
+    sharedCoinHaloMat = applyCurvedWorld(
+      new THREE.MeshBasicMaterial({
+        map: getCoinGlowTexture(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      })
+    );
   }
-  return new THREE.Mesh(sharedCoinGeo, sharedCoinMats);
+  const group = new THREE.Group();
+  const coin = new THREE.Mesh(sharedCoinGeo, sharedCoinMats);
+  group.add(coin);
+  // Subway Surfers signature glowing radial halo behind coin!
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), sharedCoinHaloMat);
+  group.add(halo);
+  return group;
 }
 
 export function createBoostPickupMesh(type) {
@@ -582,6 +613,7 @@ export class AstanaTrack {
     const road = new THREE.Mesh(roadGeo, roadMat);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0, -90);
+    road.receiveShadow = true;
     this.scene.add(road);
 
     const curbMat = applyCurvedWorld(new THREE.MeshStandardMaterial({ color: 0xf7f9fc, roughness: 0.55 }));
@@ -594,18 +626,21 @@ export class AstanaTrack {
       // Crisp bright white-turquoise curb
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.24, 240, 1, 1, 48), curbMat);
       curb.position.set(side * 5.02, 0.12, -90);
+      curb.receiveShadow = true;
       this.scene.add(curb);
 
       // Lush bright emerald Astana boulevard grass strip!
       const grass = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 240, 1, 48), grassMat);
       grass.rotation.x = -Math.PI / 2;
       grass.position.set(side * 6.5, 0.12, -90);
+      grass.receiveShadow = true;
       this.scene.add(grass);
 
       // Sunlit warm cream Nurzhol Boulevard sidewalk!
       const walk = new THREE.Mesh(new THREE.PlaneGeometry(44, 240, 2, 48), walkMat);
       walk.rotation.x = -Math.PI / 2;
       walk.position.set(side * 29.8, 0.1, -90);
+      walk.receiveShadow = true;
       this.scene.add(walk);
     }
   }
@@ -657,30 +692,52 @@ export class AstanaTrack {
       chunk.position.z = 20 - i * this.chunkLength;
 
       for (const side of [-1, 1]) {
-        // Stepped sunlit Astana buildings pushed nicely back so sky stays open & airy!
+        // Sculpted multi-tier Astana architecture (podium + setback tower + protruding 3D ledges + canopy + spire!)
         for (let b = 0; b < 2; b++) {
-          const bw = 6.2 + Math.random() * 3.8;
-          const bh = 11 + Math.random() * 14;
-          const bd = 7.2 + Math.random() * 3.5;
+          const bw = 6.2 + Math.random() * 3.4;
+          const bh = 12 + Math.random() * 14;
+          const bd = 7.4 + Math.random() * 3.2;
           const mat = facadeMats[(i * 2 + b + (side > 0 ? 1 : 0)) % facadeMats.length];
-          const xPos = side * (11.8 + bw * 0.5 + Math.random() * 1.4);
+          const xPos = side * (12.0 + bw * 0.5 + Math.random() * 1.2);
           const zPos = -b * (this.chunkLength * 0.5);
 
-          const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd, 1, 1, 2), mat);
-          bldg.position.set(xPos, bh * 0.5, zPos);
+          // Ground-floor stepped commercial podium with overhanging awning canopy
+          const podiumH = 3.8;
+          const podium = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, podiumH, bd + 0.5), mat);
+          podium.position.set(xPos - side * 0.25, podiumH * 0.5, zPos);
+          chunk.add(podium);
+
+          const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, bd + 0.4), archSteelMat);
+          canopy.position.set(xPos - side * (bw * 0.5 + 0.8), podiumH - 0.3, zPos);
+          chunk.add(canopy);
+
+          // Main upper facade
+          const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh - podiumH, bd, 1, 1, 2), mat);
+          bldg.position.set(xPos, podiumH + (bh - podiumH) * 0.5, zPos);
           chunk.add(bldg);
 
-          // Decorative Astana rooftop cornice / golden dome accent!
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.45, 0.7, bd + 0.45), goldMat);
-          cap.position.set(xPos, bh + 0.35, zPos);
+          // Protruding 3D horizontal floor ledges / balconies!
+          for (let ly = podiumH + 3.2; ly < bh - 1.5; ly += 3.6) {
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 0.28, bd + 0.4), goldMat);
+            ledge.position.set(xPos, ly, zPos);
+            chunk.add(ledge);
+          }
+
+          // Stepped penthouse crown + golden dome / spire!
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 0.72, bd + 0.5), goldMat);
+          cap.position.set(xPos, bh + 0.36, zPos);
           chunk.add(cap);
 
-          if ((i + b) % 3 === 0) {
+          const penthouse = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.62, 2.4, bd * 0.62), mat);
+          penthouse.position.set(xPos, bh + 1.8, zPos);
+          chunk.add(penthouse);
+
+          if ((i + b) % 2 === 0) {
             const dome = new THREE.Mesh(
-              new THREE.SphereGeometry(bw * 0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+              new THREE.SphereGeometry(bw * 0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
               goldMat
             );
-            dome.position.set(xPos, bh + 0.65, zPos);
+            dome.position.set(xPos, bh + 3.0, zPos);
             chunk.add(dome);
           }
         }

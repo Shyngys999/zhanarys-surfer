@@ -58,6 +58,56 @@ body {
   display: none !important;
 }
 
+.loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: linear-gradient(180deg, #0b3c75 0%, #091a34 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.loader-card {
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+.loader-title {
+  font-size: 32px;
+  font-weight: 900;
+  font-style: italic;
+  color: #ffd740;
+  text-shadow: 0 4px 0 #b25200;
+  margin-bottom: 18px;
+}
+
+.loader-bar-wrap {
+  width: 100%;
+  height: 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+
+.loader-bar {
+  height: 100%;
+  width: 10%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #00e5ff, #ffd54f);
+  transition: width 0.2s ease;
+}
+
+.loader-text {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b3e5fc;
+}
+
 /* --- HUD --- */
 .hud {
   position: fixed;

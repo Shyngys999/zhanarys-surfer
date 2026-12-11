@@ -1,12 +1,16 @@
 import { SaveSystem, BOOST_CONFIG } from './core/SaveSystem.js';
 import { AudioManager } from './core/AudioManager.js';
 import { ZhanarysEngine } from './core/Engine.js';
+import { loadGameAssets } from './core/AssetLoader.js';
 
 const storage = new SaveSystem();
 const audio = new AudioManager(storage.muted);
 
 // DOM elements
 const canvas = document.getElementById('game-canvas');
+const loaderEl = document.getElementById('loader');
+const loaderBar = document.getElementById('loader-bar');
+const loaderText = document.getElementById('loader-text');
 const hud = document.getElementById('hud');
 const menuScreen = document.getElementById('menu-screen');
 const pauseScreen = document.getElementById('pause-screen');
@@ -123,7 +127,10 @@ function openShop(returnTo = 'menu') {
   shopScreen.classList.remove('hidden');
 }
 
+let engine = null;
+
 function startRun() {
+  if (!engine) return;
   audio.unlock();
   audio.playClick();
   hideAllScreens();
@@ -133,80 +140,103 @@ function startRun() {
 }
 
 function handlePauseToggle() {
+  if (!engine) return;
   audio.playClick();
   const paused = engine.togglePause();
   pauseScreen.classList.toggle('hidden', !paused);
 }
 
-const engine = new ZhanarysEngine({
-  canvas,
-  storage,
-  audio,
-  callbacks: {
-    onToast: showToast,
-    onCanvasTapInMenu() {
-      if (!menuScreen.classList.contains('hidden')) startRun();
-    },
-    onTogglePauseKey: handlePauseToggle,
-    onHUD(data) {
-      hudScore.textContent = data.score;
-      hudCoins.textContent = data.runCoins;
-      speedLines.classList.toggle('hidden', !data.highSpeed);
+async function boot() {
+  const assets = await loadGameAssets((pct, label) => {
+    if (loaderBar) loaderBar.style.width = `${pct}%`;
+    if (loaderText && label) loaderText.textContent = label;
+  });
 
-      if (data.endlessMode) {
-        progressDistText.textContent = `🔥 Бесконечный забег: ${data.distance} м`;
-        progressFill.style.width = '100%';
-        progressPin.style.left = '100%';
-      } else {
-        const left = Math.max(0, data.goalDistance - data.distance);
-        const pct = Math.min(100, (data.distance / data.goalDistance) * 100);
-        progressDistText.textContent = `🍜 Кафе Мамыр: ${left} м`;
-        progressFill.style.width = `${pct}%`;
-        progressPin.style.left = `${pct}%`;
-      }
+  engine = new ZhanarysEngine({
+    canvas,
+    assets,
+    storage,
+    audio,
+    callbacks: {
+      onToast: showToast,
+      onCanvasTapInMenu() {
+        if (!menuScreen.classList.contains('hidden')) startRun();
+      },
+      onTogglePauseKey: handlePauseToggle,
+      onHUD(data) {
+        hudScore.textContent = data.score;
+        hudCoins.textContent = data.runCoins;
+        speedLines.classList.toggle('hidden', !data.highSpeed);
 
-      chaserAlertEl.classList.toggle('hidden', !data.chaserDanger);
-
-      let barsHtml = '';
-      for (const id of ['kumys', 'magnet', 'board']) {
-        const rem = data.boosts[id];
-        if (rem > 0.05) {
-          const cfg = BOOST_CONFIG[id];
-          const maxDur = storage.getBoostDuration(id);
-          const pct = Math.min(100, (rem / maxDur) * 100);
-          barsHtml += `
-            <div class="boost-bar-item">
-              <span>${cfg.emoji}</span>
-              <div class="boost-bar-track">
-                <div class="boost-bar-fill" style="width:${pct}%; background:${cfg.color}"></div>
-              </div>
-              <span style="font-size:11px;font-weight:900;">${rem.toFixed(1)}s</span>
-            </div>
-          `;
+        if (data.endlessMode) {
+          progressDistText.textContent = `🔥 Бесконечный забег: ${data.distance} м`;
+          progressFill.style.width = '100%';
+          progressPin.style.left = '100%';
+        } else {
+          const left = Math.max(0, data.goalDistance - data.distance);
+          const pct = Math.min(100, (data.distance / data.goalDistance) * 100);
+          progressDistText.textContent = `🍜 Кафе Мамыр: ${left} м`;
+          progressFill.style.width = `${pct}%`;
+          progressPin.style.left = `${pct}%`;
         }
+
+        chaserAlertEl.classList.toggle('hidden', !data.chaserDanger);
+
+        let barsHtml = '';
+        for (const id of ['kumys', 'magnet', 'board']) {
+          const rem = data.boosts[id];
+          if (rem > 0.05) {
+            const cfg = BOOST_CONFIG[id];
+            const maxDur = storage.getBoostDuration(id);
+            const pct = Math.min(100, (rem / maxDur) * 100);
+            barsHtml += `
+              <div class="boost-bar-item">
+                <span>${cfg.emoji}</span>
+                <div class="boost-bar-track">
+                  <div class="boost-bar-fill" style="width:${pct}%; background:${cfg.color}"></div>
+                </div>
+                <span style="font-size:11px;font-weight:900;">${rem.toFixed(1)}s</span>
+              </div>
+            `;
+          }
+        }
+        activeBoostsEl.innerHTML = barsHtml;
+        refreshQuickBoostCounts();
+      },
+      onGameOver(summary) {
+        hud.classList.add('hidden');
+        speedLines.classList.add('hidden');
+        document.getElementById('gameover-reason').textContent = summary.reason;
+        document.getElementById('go-score').textContent = summary.score;
+        document.getElementById('go-dist').textContent = `${summary.distance} м`;
+        document.getElementById('go-coins').textContent = `+${summary.coinsCollected} П`;
+        refreshMenuStats();
+        gameoverScreen.classList.remove('hidden');
+      },
+      onVictory(summary) {
+        hud.classList.add('hidden');
+        speedLines.classList.add('hidden');
+        document.getElementById('vic-score').textContent = summary.score;
+        document.getElementById('vic-coins').textContent = `+${summary.coinsCollected} П`;
+        refreshMenuStats();
+        victoryScreen.classList.remove('hidden');
       }
-      activeBoostsEl.innerHTML = barsHtml;
-      refreshQuickBoostCounts();
-    },
-    onGameOver(summary) {
-      hud.classList.add('hidden');
-      speedLines.classList.add('hidden');
-      document.getElementById('gameover-reason').textContent = summary.reason;
-      document.getElementById('go-score').textContent = summary.score;
-      document.getElementById('go-dist').textContent = `${summary.distance} м`;
-      document.getElementById('go-coins').textContent = `+${summary.coinsCollected} П`;
-      refreshMenuStats();
-      gameoverScreen.classList.remove('hidden');
-    },
-    onVictory(summary) {
-      hud.classList.add('hidden');
-      speedLines.classList.add('hidden');
-      document.getElementById('vic-score').textContent = summary.score;
-      document.getElementById('vic-coins').textContent = `+${summary.coinsCollected} П`;
-      refreshMenuStats();
-      victoryScreen.classList.remove('hidden');
     }
+  });
+
+  if (loaderEl) loaderEl.classList.add('hidden');
+
+  const previewMode = new URLSearchParams(window.location.search).get('preview');
+  if (previewMode === 'play') {
+    startRun();
+  } else if (previewMode === 'shop') {
+    openShop('menu');
   }
+}
+
+boot().catch((err) => {
+  console.error('Boot error:', err);
+  if (loaderText) loaderText.textContent = 'Ошибка загрузки 3D-моделей. Обнови страницу.';
 });
 
 // UI bindings
@@ -252,6 +282,7 @@ document.getElementById('btn-pause').addEventListener('click', handlePauseToggle
 document.getElementById('btn-resume').addEventListener('click', handlePauseToggle);
 
 function goHome() {
+  if (!engine) return;
   audio.playClick();
   hideAllScreens();
   hud.classList.add('hidden');
@@ -265,6 +296,7 @@ document.getElementById('btn-pause-menu').addEventListener('click', goHome);
 document.getElementById('btn-go-menu').addEventListener('click', goHome);
 
 document.getElementById('btn-endless').addEventListener('click', () => {
+  if (!engine) return;
   audio.unlock();
   audio.playClick();
   hideAllScreens();
@@ -277,7 +309,7 @@ function toggleMute() {
   const next = !storage.muted;
   storage.setMuted(next);
   audio.setMuted(next);
-  if (!next && engine.state === 'playing') audio.startMusic();
+  if (!next && engine && engine.state === 'playing') audio.startMusic();
   updateMuteButtons();
 }
 
@@ -287,6 +319,7 @@ btnMuteHud.addEventListener('click', toggleMute);
 document.querySelectorAll('.quick-boost-btn').forEach((btn) => {
   btn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
   btn.addEventListener('click', (e) => {
+    if (!engine) return;
     e.stopPropagation();
     audio.unlock();
     engine.activateOwnedBoost(btn.dataset.boost);
@@ -295,7 +328,7 @@ document.querySelectorAll('.quick-boost-btn').forEach((btn) => {
 
 // Space/Enter quick-start from Menu
 window.addEventListener('keydown', (e) => {
-  if ((e.code === 'Space' || e.code === 'Enter') && engine.state === 'menu' && shopScreen.classList.contains('hidden')) {
+  if ((e.code === 'Space' || e.code === 'Enter') && engine && engine.state === 'menu' && shopScreen.classList.contains('hidden')) {
     e.preventDefault();
     startRun();
   }
@@ -303,11 +336,3 @@ window.addEventListener('keydown', (e) => {
 
 updateMuteButtons();
 refreshMenuStats();
-
-// Optional QA screenshot preview helper (?preview=play or ?preview=shop)
-const previewMode = new URLSearchParams(window.location.search).get('preview');
-if (previewMode === 'play') {
-  startRun();
-} else if (previewMode === 'shop') {
-  openShop('menu');
-}

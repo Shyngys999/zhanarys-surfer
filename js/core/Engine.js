@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CurvedWorldController } from './CurvedWorld.js';
 import { InputManager } from './InputManager.js';
 import { BOOST_CONFIG } from './SaveSystem.js';
@@ -13,53 +14,64 @@ import { CameraRig } from '../gameplay/CameraRig.js';
 export const GOAL_DISTANCE = 1500;
 
 /**
- * Main Subway Surfers-architected Game Engine:
- * Coordinates CurvedWorld GPU shader, zero-GC pooled track & particles,
- * 2-bone articulated controllers, input buffering, and spring-damped camera.
+ * Main Subway Surfers-architected 3D Game Engine:
+ * - Real Mixamo rigged SkinnedMesh characters + AnimationMixer
+ * - Real CC0 sculpted 3D vehicles (dressed as VIP Toyota Alphards with clearcoat PBR)
+ * - PMREM RoomEnvironment IBL reflections + PCFSoftShadowMap real shadows
+ * - CurvedWorld GPU vertex shader + Zero-GC pooled coins & particles + 185ms input buffer
  */
 export class ZhanarysEngine {
-  constructor({ canvas, storage, audio, callbacks }) {
+  constructor({ canvas, assets, storage, audio, callbacks }) {
     this.canvas = canvas;
+    this.assets = assets;
     this.storage = storage;
     this.audio = audio;
     this.callbacks = callbacks || {};
 
-    this.state = 'menu'; // menu | playing | paused | gameover | victory
+    this.state = 'menu';
     this.endlessMode = false;
 
-    // Mobile-tuned 60fps Retina WebGL Renderer (no heavy real-time shadow maps; uses baked blob shadows like real Subway Surfers!)
+    const isMobile = Math.min(window.innerWidth, window.innerHeight) < 600;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.22;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    // Scene & bright sunny Subway Surfers Astana sky haze
+    // Scene & sunlit Astana sky haze
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xc0edff, 68, 175);
+    this.scene.fog = new THREE.Fog(0xc0edff, 62, 175);
+
+    // Real PBR Environment Map Reflections (makes car clearcoat, chrome grilles, & gold coins gleam!)
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(
-      61,
+      60,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.2,
       280
     );
 
-    this._setupStylizedLighting();
+    this._setupStylizedLighting(isMobile);
 
     // Core subsystems
     this.curvedWorld = new CurvedWorldController();
     this.cameraRig = new CameraRig(this.camera);
     this.track = new AstanaTrack(this.scene);
     this.particles = new ParticleSystem(this.scene);
-    this.alphardBuilder = new AlphardBuilder();
+    this.alphardBuilder = new AlphardBuilder(assets);
     this.chunks = new TrackChunkManager(this.scene, this.alphardBuilder);
-    this.player = new PlayerController(this.scene, this.particles, this.audio);
-    this.chaser = new ChaserController(this.scene);
+    this.player = new PlayerController(this.scene, assets.runner, this.particles, this.audio);
+    this.chaser = new ChaserController(this.scene, assets.runner);
 
     this.mamyrGoalMesh = null;
     this.mamyrSpawned = false;
@@ -86,17 +98,31 @@ export class ZhanarysEngine {
     requestAnimationFrame(this._loop);
   }
 
-  _setupStylizedLighting() {
-    // Bright, joyful, sunlit Subway Surfers daytime 3-point mobile lighting!
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xffdfaa, 1.45);
+  _setupStylizedLighting(isMobile) {
+    // Exact Subway Surfers Three.js sunny lighting + crisp PCFSoftShadowMap!
+    const hemi = new THREE.HemisphereLight(0xdcecff, 0x8a7a62, 1.25);
     this.scene.add(hemi);
 
-    const sunKey = new THREE.DirectionalLight(0xfff9e6, 1.55);
-    sunKey.position.set(14, 28, 24);
-    this.scene.add(sunKey);
+    const sun = new THREE.DirectionalLight(0xfff1dc, 2.0);
+    sun.position.set(10, 24, 14);
+    sun.target.position.set(0, 0, -14);
+    sun.castShadow = true;
+    const sz = isMobile ? 1024 : 2048;
+    sun.shadow.mapSize.set(sz, sz);
+    Object.assign(sun.shadow.camera, {
+      left: -16,
+      right: 16,
+      top: 32,
+      bottom: -32,
+      near: 2,
+      far: 80
+    });
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.03;
+    this.scene.add(sun, sun.target);
 
-    const rimLight = new THREE.DirectionalLight(0x80e8ff, 0.58);
-    rimLight.position.set(-18, 15, -16);
+    const rimLight = new THREE.DirectionalLight(0x80e8ff, 0.45);
+    rimLight.position.set(-16, 14, -14);
     this.scene.add(rimLight);
   }
 
@@ -448,9 +474,9 @@ export class ZhanarysEngine {
       }
     }
 
-    // Step player & chaser controllers
-    this.player.updatePhysics(dt, currentGroundY, this.input);
-    this.chaser.updatePlaying(dt, this.player);
+    // Step player & chaser Mixamo controllers
+    this.player.updatePhysics(dt, currentGroundY, this.speed, this.input);
+    this.chaser.updatePlaying(dt, this.player, this.speed);
 
     // Update pooled Pindosh Coins (spin + Baiterek Magnet suction + golden sparkle pop!)
     const magnetOn = this.player.boosts.magnet > 0;
@@ -563,25 +589,25 @@ export class ZhanarysEngine {
 
   _loop(now) {
     requestAnimationFrame(this._loop);
-    const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+    const dt = Math.max(0.001, Math.min((now - this.lastTime) / 1000, 0.05));
     this.lastTime = now;
 
     if (this.state === 'menu') {
       this.curvedWorld.update(dt, 'menu');
-      this.player.updateAnimation(dt, 'idle');
-      this.chaser.updateAnimation(dt, 'idle');
+      this.player.updateMenu(dt);
+      this.chaser.updateMenu(dt);
       this.cameraRig.updateMenu(dt, now);
     } else if (this.state === 'playing') {
       this._updatePlaying(dt);
     } else if (this.state === 'gameover') {
       this.curvedWorld.update(dt, 'gameover');
-      this.player.updateAnimation(dt, 'caught');
-      this.chaser.updateAnimation(dt, 'celebrate');
+      this.player.updateStaticPose(dt, 'caught');
+      this.chaser.updateStaticPose(dt, 'celebrate');
       this.cameraRig.updateGameOver(dt, this.player);
     } else if (this.state === 'victory') {
       this.curvedWorld.update(dt, 'victory');
-      this.player.updateAnimation(dt, 'celebrate');
-      this.chaser.updateAnimation(dt, 'exhausted');
+      this.player.updateStaticPose(dt, 'celebrate');
+      this.chaser.updateStaticPose(dt, 'exhausted');
       this.cameraRig.updateVictory(dt, now);
     }
 
